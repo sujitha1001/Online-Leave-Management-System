@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Portal – OLMS</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .bulk-bar {
+      display: flex; align-items: center; gap: 12px;
+      background: #fff7ed; border: 1.5px solid #f59e0b;
+      border-radius: 10px; padding: 10px 16px; margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .bulk-bar span { font-size: 13px; font-weight: 600; color: #92400e; flex: 1; }
+    .btn-bulk-approve { background: #16a34a; color: #fff; border: none; padding: 7px 16px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .btn-bulk-approve:hover { background: #15803d; }
+    .btn-bulk-reject  { background: #dc2626; color: #fff; border: none; padding: 7px 16px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; margin-left: 4px; font-family: inherit; }
+    .btn-bulk-reject:hover  { background: #b91c1c; }
+    .btn-bulk-clear   { background: #f0f5ff; color: #5a7199; border: 1px solid #d0dff5; padding: 7px 14px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .att-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 14px; }
+    .att-card { background: #f8faff; border: 1.5px solid #d0dff5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .att-card .att-name { font-weight: 700; font-size: 13px; color: #1a2744; }
+    .att-card .att-id   { font-size: 11px; color: #5a7199; }
+    .att-status-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+    .att-btn { padding: 4px 10px; border-radius: 5px; border: 1.5px solid transparent; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .att-btn.present  { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .att-btn.absent   { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .att-btn.late     { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .att-btn.holiday  { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+    .att-btn.active-present  { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .att-btn.active-absent   { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .att-btn.active-late     { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+    .att-btn.active-holiday  { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+    .att-pct-bar { background: #e0eaff; border-radius: 4px; height: 6px; width: 80px; display: inline-block; vertical-align: middle; margin-left: 6px; }
+    .att-pct-fill { height: 6px; border-radius: 4px; }
+    .report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 8px; }
+    .report-card { background: #f8faff; border: 1.5px solid #d0dff5; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+    .report-card .rc-icon { font-size: 28px; }
+    .report-card .rc-title { font-size: 14px; font-weight: 700; color: #1a2744; }
+    .report-card .rc-desc  { font-size: 12px; color: #5a7199; }
+    .report-card .rc-btn   { margin-top: 8px; padding: 8px 14px; background: #2e7dd4; color: #fff; border: none; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; width: fit-content; }
+    .report-card .rc-btn:hover { background: #1a4a8a; }
+    .date-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .date-row input[type=date] { padding: 8px 12px; border: 1.5px solid #d0dff5; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; background: #f5f8ff; }
+    .date-row input[type=date]:focus { border-color: #2e7dd4; }
+    .date-row label { font-size: 12px; font-weight: 600; color: #5a7199; text-transform: uppercase; }
+    .toast { position: fixed; bottom: 28px; right: 28px; background: #0f2d5e; color: #fff; padding: 12px 22px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,0.2); z-index: 999; animation: slideup 0.3s; }
+    @keyframes slideup { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform: translateY(0); } }
+    .reminder-btn { background: #f59e0b; color: #fff; border: none; padding: 8px 18px; border-radius: 7px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .reminder-btn:hover { background: #d97706; }
+    .qa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+    .qa-card { background: #fff; border: 1.5px solid #e8f0fb; border-radius: 12px; padding: 18px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; }
+    .qa-card:hover { box-shadow: 0 4px 16px rgba(46,125,212,0.13); border-color: #2e7dd4; }
+    .qa-icon { font-size: 24px; margin-bottom: 2px; }
+    .qa-title { font-size: 13px; font-weight: 700; color: #1a2744; }
+    .qa-desc  { font-size: 11px; color: #5a7199; line-height: 1.4; }
+    .qa-badge { background: #fee2e2; color: #991b1b; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
+    .qa-badge.green { background: #dcfce7; color: #166534; }
+    .qa-badge.blue  { background: #dbeafe; color: #1e40af; }
+    .glance-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .glance-item { flex: 1; min-width: 100px; background: #f8faff; border: 1.5px solid #e8f0fb; border-radius: 10px; padding: 12px 14px; text-align: center; }
+    .glance-num  { font-size: 22px; font-weight: 800; color: #1a2744; }
+    .glance-lbl  { font-size: 11px; color: #5a7199; font-weight: 600; margin-top: 2px; }
+    input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: #2e7dd4; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+const API = "http://127.0.0.1:8000";
+function Teacher() {
+  // Get teacher information (set on login)
+  const name = localStorage.getItem("name") || "Teacher";
+  const [page, setPage] = useState("dashboard");
+  // Leave data
+  const [leaves, setLeaves] = useState([]);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("");
+  const [modal, setModal] = useState(null);
+  const [remark, setRemark] = useState("");
+  const [selected, setSelected] = useState(new Set());
+  const [bulkRemark, setBulkRemark] = useState("");
+  const [bulkModal, setBulkModal] = useState(null);
+  // Attendance state
+  const [attDate, setAttDate] = useState(new Date().toISOString().slice(0, 10));
+  const [attList, setAttList] = useState([]);
+  const [attDraft, setAttDraft] = useState({});
+  const [attSummary, setAttSummary] = useState([]);
+  const [attSaving, setAttSaving] = useState(false);
+  const [attTab, setAttTab] = useState("mark");
+  // Toast notification
+  const [toast, setToast] = useState("");
+  // Quick actions state
+  const [qaLoading, setQaLoading] = useState("");
+  const [todayAtt, setTodayAtt] = useState({ present:0, absent:0, late:0, total:0 });
+  useEffect(() => {
+    // Redirect to login if not authenticated
+    if (!localStorage.getItem("id")) { alert("Please login."); window.location.href = "/login"; return; }
+    fetchLeaves();
+    fetchTodayStats();
+  }, []);
+  useEffect(() => {
+    if (page === "attendance") {
+      fetchAttendance(attDate);
+      fetchAttSummary();
+    }
+  }, [page]);
+  useEffect(() => {
+    if (page === "attendance" && attTab === "mark") fetchAttendance(attDate);
+  }, [attDate]);
+  function showToast(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3000);
+  }
+  // Format date from YYYY-MM-DD to DD MMM YYYY
+  function fmtDate(d) {
+    if (!d) return "";
+    const dt = new Date(d + "T00:00:00");
+    const dd = String(dt.getDate()).padStart(2,"0");
+    const mm = String(dt.getMonth()+1).padStart(2,"0");
+    const yyyy = dt.getFullYear();
+    return dd + "-" + mm + "-" + yyyy;
+  }
+  // Fetch all leave applications from server
+  async function fetchLeaves() {
+    try {
+      const res = await fetch(`${API}/leaves/all`);
+      const d = await res.json();
+      setLeaves(Array.isArray(d) ? d : []);
+    } catch { setLeaves([]); }
+  }
+  // Fetch today's attendance list
+  async function fetchAttendance(date) {
+    try {
+      const res = await fetch(`${API}/attendance/all/today`);
+      const d = await res.json();
+      setAttList(Array.isArray(d) ? d : []);
+      const draft = {};
+      d.forEach(s => { draft[s.student_id] = s.status === "Not Marked" ? "" : s.status; });
+      setAttDraft(draft);
+    } catch { setAttList([]); }
+  }
+  // Fetch attendance summary for all students
+  async function fetchAttSummary() {
+    try {
+      const res = await fetch(`${API}/attendance/class/summary`);
+      const d = await res.json();
+      setAttSummary(Array.isArray(d) ? d : []);
+    } catch { setAttSummary([]); }
+  }
+  // Save all drafted attendance records
+  async function saveAttendance() {
+    setAttSaving(true);
+    const entries = Object.entries(attDraft).filter(([,v]) => v !== "");
+    let saved = 0;
+    for (const [student_id, status] of entries) {
+      try {
+        await fetch(`${API}/attendance`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ student_id, date: attDate, status, note: "" })
+        });
+        saved++;
+      } catch {}
+    }
+    setAttSaving(false);
+    showToast(`✅ Attendance saved for ${saved} student(s)`);
+    fetchAttSummary();
+  }
+  // Mark all students with the same status at once
+  function markAll(status) {
+    const draft = {};
+    attList.forEach(s => { draft[s.student_id] = status; });
+    setAttDraft(draft);
+  }
+  const pending  = leaves.filter(l => l.status === "Pending");
+  const approved = leaves.filter(l => l.status === "Approved").length;
+  const rejected = leaves.filter(l => l.status === "Rejected").length;
+  const filtered = leaves.filter(l =>
+    (l.student_name || "").toLowerCase().includes(search.toLowerCase()) &&
+    (filter === "" || l.status === filter)
+  );
+  const pendingFiltered = filtered.filter(l => l.status === "Pending");
+  // Approve or reject a single leave
+  async function decide(id, status) {
+    try {
+      await fetch(`${API}/leaves/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, remark })
+      });
+      setModal(null); setRemark("");
+      fetchLeaves();
+      showToast(`${status === "Approved" ? "✅" : "❌"} Leave ${status}`);
+    } catch { alert("Server error."); }
+  }
+  // Approve or reject all selected leaves at once
+  async function bulkDecide(status) {
+    if (selected.size === 0) return;
+    try {
+      await fetch(`${API}/leaves/bulk-status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leave_ids: [...selected], status, remark: bulkRemark })
+      });
+      setSelected(new Set()); setBulkModal(null); setBulkRemark("");
+      fetchLeaves();
+      showToast(`${status === "Approved" ? "✅" : "❌"} ${selected.size} leave(s) ${status}`);
+    } catch { alert("Server error."); }
+  }
+  function toggleSelect(id) {
+    const s = new Set(selected);
+    s.has(id) ? s.delete(id) : s.add(id);
+    setSelected(s);
+  }
+  // Select or deselect all pending leaves
+  function toggleAll() {
+    if (selected.size === pendingFiltered.length) setSelected(new Set());
+    else setSelected(new Set(pendingFiltered.map(l => l.id)));
+  }
+  // Send email reminder to teachers about pending leaves
+  async function sendReminder() {
+    try {
+      const res = await fetch(`${API}/send-reminders`, { method: "POST" });
+      const d   = await res.json();
+      showToast("📧 " + d.message);
+    } catch { showToast("❌ Could not send reminder"); }
+  }
+  async function fetchTodayStats() {
+    try {
+      const res = await fetch(`${API}/attendance/all/today`);
+      const d = await res.json();
+      if (Array.isArray(d)) {
+        setTodayAtt({
+          total: d.length,
+          present: d.filter(x => x.status === "Present").length,
+          absent: d.filter(x => x.status === "Absent").length,
+          late: d.filter(x => x.status === "Late").length,
+        });
+      }
+    } catch {}
+  }
+  async function markAllPresent() {
+    setQaLoading("present");
+    try {
+      const res = await fetch(`${API}/attendance/all/today`);
+      const list = await res.json();
+      for (const s of list) {
+        await fetch(`${API}/attendance`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ student_id: s.student_id, date: new Date().toISOString().slice(0,10), status: "Present", note: "" })
+        });
+      }
+      showToast(`✅ All ${list.length} students marked Present`);
+      fetchTodayStats();
+    } catch { showToast("❌ Failed"); }
+    setQaLoading("");
+  }
+  async function markAllHoliday() {
+    setQaLoading("holiday");
+    try {
+      const res = await fetch(`${API}/attendance/all/today`);
+      const list = await res.json();
+      for (const s of list) {
+        await fetch(`${API}/attendance`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ student_id: s.student_id, date: new Date().toISOString().slice(0,10), status: "Holiday", note: "" })
+        });
+      }
+      showToast(`🏖️ Holiday marked for all ${list.length} students`);
+      fetchTodayStats();
+    } catch { showToast("❌ Failed"); }
+    setQaLoading("");
+  }
+  async function approveAllPending() {
+    if (pending.length === 0) { showToast("✅ No pending leaves"); return; }
+    setQaLoading("approveall");
+    try {
+      await fetch(`${API}/leaves/bulk-status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leave_ids: pending.map(l => l.id), status: "Approved", remark: "Approved via Quick Action" })
+      });
+      fetchLeaves();
+      showToast(`✅ All ${pending.length} pending leaves approved`);
+    } catch { showToast("❌ Failed"); }
+    setQaLoading("");
+  }
+  function downloadCSV(url, filename) {
+    const a = document.createElement("a");
+    a.href = `${API}${url}`;
+    a.download = filename;
+    a.click();
+  }
+  const pctColor = (p) => p >= 75 ? "#16a34a" : p >= 50 ? "#f59e0b" : "#dc2626";
+  const titles = { dashboard: "Dashboard", approvals: "Approvals", "all-leaves": "All Leaves", attendance: "Attendance", reports: "Reports & Export" };
+  return (
+    <div className="app-layout">
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <div className="brand-icon">📋</div>
+          <div className="brand-text"><h2>OLMS</h2><p>Online Leave Management</p></div>
+        </div>
+        <nav className="sidebar-nav">
+          <div className="nav-label">Navigation</div>
+          {[
+            ["dashboard", "🏠", "Dashboard", false],
+            ["approvals", "✅", "Approvals", true],
+            ["all-leaves", "📊", "All Leaves", false],
+            ["attendance", "📅", "Attendance", false],
+            ["reports", "📤", "Reports & Export", false],
+          ].map(([key, icon, label, hasBadge]) => (
+            <div key={key} className={`nav-item${page === key ? " active" : ""}`} onClick={() => setPage(key)}>
+              <span className="nav-icon">{icon}</span>
+              {label}
+              {hasBadge && pending.length > 0 && <span className="nav-badge">{pending.length}</span>}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-user">
+          <div className="user-icon">👩‍🏫</div>
+          <div>
+            <div className="u-name">{name}</div>
+            <div className="u-role">Teacher</div>
+          </div>
+        </div>
+      </aside>
+      <div className="main-content">
+        <div className="topbar">
+          <div className="topbar-left">
+            <h2>{titles[page]}</h2>
+            <p>OLMS · Teacher Portal</p>
+          </div>
+          <div className="topbar-right">
+            <button className="reminder-btn" onClick={sendReminder}>⏰ Send Reminder</button>
+            <button className="logout-btn" onClick={() => { localStorage.clear(); window.location.href = "/login"; }}>
+              🚪 Logout
+            </button>
+          </div>
+        </div>
+        <div className="page">
+          {/* DASHBOARD: Stats, today glance, quick actions */}
+          {page === "dashboard" && (
+            <>
+              <div className="welcome-banner">
+                <div>
+                  <h2>Welcome back, {name}! 👋</h2>
+                  <p>You have {pending.length} pending approval{pending.length !== 1 ? "s" : ""} waiting.</p>
+                </div>
+                <div className="wb-icon">👩‍🏫</div>
+              </div>
+              <div className="big-boxes">
+                <div className="big-box bb-sky"  onClick={() => setPage("approvals")}>
+                  <div className="bicon">⏳</div>
+                  <div><div className="btitle">Approvals</div><div className="bsub">Pending leave requests</div></div>
+                  <div className="bnum">{pending.length}</div>
+                </div>
+                <div className="big-box bb-teal" onClick={() => setPage("all-leaves")}>
+                  <div className="bicon">📊</div>
+                  <div><div className="btitle">All Leaves</div><div className="bsub">{approved} approved · {rejected} rejected</div></div>
+                  <div className="bnum">{leaves.length}</div>
+                </div>
+                <div className="big-box bb-blue" onClick={() => setPage("attendance")}>
+                  <div className="bicon">📅</div>
+                  <div><div className="btitle">Attendance</div><div className="bsub">Mark & view records</div></div>
+                  <div className="bnum">{attSummary.length || "—"}</div>
+                </div>
+              </div>
+              <div className="stats">
+                <div className="stat-box blue"><div className="stat-icon blue">📋</div><div className="stat-info"><div className="num">{leaves.length}</div><div className="lbl">Total Leaves</div></div></div>
+                <div className="stat-box orange"><div className="stat-icon orange">⏳</div><div className="stat-info"><div className="num">{pending.length}</div><div className="lbl">Pending</div></div></div>
+                <div className="stat-box green"><div className="stat-icon green">✅</div><div className="stat-info"><div className="num">{approved}</div><div className="lbl">Approved</div></div></div>
+                <div className="stat-box red"><div className="stat-icon red">❌</div><div className="stat-info"><div className="num">{rejected}</div><div className="lbl">Rejected</div></div></div>
+              </div>
+              <div className="card" style={{marginTop:"18px"}}>
+                <h3 style={{marginBottom:"4px"}}>📊 Today at a Glance</h3>
+                <p style={{fontSize:"12px",color:"#5a7199",margin:"0 0 8px"}}>Live attendance snapshot for today</p>
+                <div className="glance-row">
+                  <div className="glance-item"><div className="glance-num" style={{color:"#1a2744"}}>{todayAtt.total}</div><div className="glance-lbl">Total Students</div></div>
+                  <div className="glance-item"><div className="glance-num" style={{color:"#16a34a"}}>{todayAtt.present}</div><div className="glance-lbl">Present</div></div>
+                  <div className="glance-item"><div className="glance-num" style={{color:"#dc2626"}}>{todayAtt.absent}</div><div className="glance-lbl">Absent</div></div>
+                  <div className="glance-item"><div className="glance-num" style={{color:"#f59e0b"}}>{todayAtt.late}</div><div className="glance-lbl">Late</div></div>
+                  <div className="glance-item"><div className="glance-num" style={{color:"#7c3aed"}}>{pending.length}</div><div className="glance-lbl">Pending Leaves</div></div>
+                </div>
+              </div>
+              <div className="card" style={{marginTop:"18px"}}>
+                <h3 style={{marginBottom:"4px"}}>⚡ Quick Actions</h3>
+                <p style={{fontSize:"12px",color:"#5a7199",margin:"0 0 8px"}}>One-click shortcuts for common tasks</p>
+                <div className="qa-grid">
+                  <div className="qa-card" onClick={() => { setPage("attendance"); }}>
+                    <div className="qa-icon">📅</div>
+                    <div className="qa-title">Mark Attendance</div>
+                    <div className="qa-desc">Go to attendance page to mark today's records</div>
+                  </div>
+                  <div className="qa-card" onClick={markAllPresent} style={{opacity: qaLoading==="present"?0.6:1}}>
+                    <div className="qa-icon">✅</div>
+                    <div className="qa-title">{qaLoading==="present" ? "Marking…" : "Mark All Present"}</div>
+                    <div className="qa-desc">Instantly mark all students present for today</div>
+                    {todayAtt.total > 0 && <span className="qa-badge green">{todayAtt.total} students</span>}
+                  </div>
+                  <div className="qa-card" onClick={markAllHoliday} style={{opacity: qaLoading==="holiday"?0.6:1}}>
+                    <div className="qa-icon">🏖️</div>
+                    <div className="qa-title">{qaLoading==="holiday" ? "Marking…" : "Mark as Holiday"}</div>
+                    <div className="qa-desc">Mark today as a holiday for all students</div>
+                  </div>
+                  <div className="qa-card" onClick={approveAllPending} style={{opacity: qaLoading==="approveall"?0.6:1}}>
+                    <div className="qa-icon">✔️</div>
+                    <div className="qa-title">{qaLoading==="approveall" ? "Approving…" : "Approve All Pending"}</div>
+                    <div className="qa-desc">Approve all pending leave requests at once</div>
+                    {pending.length > 0 && <span className="qa-badge">{pending.length} pending</span>}
+                  </div>
+                  <div className="qa-card" onClick={sendReminder}>
+                    <div className="qa-icon">📧</div>
+                    <div className="qa-title">Send Reminder</div>
+                    <div className="qa-desc">Email reminders to students with pending/low attendance</div>
+                  </div>
+                  <div className="qa-card" onClick={() => downloadCSV("/export/all/leaves", "all_leaves.csv")}>
+                    <div className="qa-icon">📥</div>
+                    <div className="qa-title">Export</div>
+                    <div className="qa-desc">Download all leave applications</div>
+                  </div>
+                  <div className="qa-card" onClick={() => downloadCSV("/export/attendance/all", "attendance_report.csv")}>
+                    <div className="qa-icon">📤</div>
+                    <div className="qa-title">Export Attendance</div>
+                    <div className="qa-desc">Download full attendance records</div>
+                  </div>
+                  <div className="qa-card" onClick={() => { setPage("approvals"); }}>
+                    <div className="qa-icon">⏳</div>
+                    <div className="qa-title">Review Approvals</div>
+                    <div className="qa-desc">Check and act on individual leave requests</div>
+                    {pending.length > 0 && <span className="qa-badge">{pending.length} waiting</span>}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+          {/* APPROVALS: Pending leaves with bulk approve/reject */}
+          {page === "approvals" && (
+            <div className="card">
+              <div style={{display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"18px", paddingBottom:"12px", borderBottom:"2px solid #e8f0fb"}}>
+                <h3 style={{margin:0, border:0, padding:0}}>⏳ Pending Approvals</h3>
+                {pending.length > 0 && (
+                  <div style={{display:"flex", gap:"8px"}}>
+                    <button className="btn-bulk-approve" onClick={() => { if (selected.size === 0) { alert("Select at least one leave."); return; } setBulkModal("approve"); setBulkRemark(""); }}>
+                      ✓ Bulk Approve ({selected.size})
+                    </button>
+                    <button className="btn-bulk-reject"  onClick={() => { if (selected.size === 0) { alert("Select at least one leave."); return; } setBulkModal("reject");  setBulkRemark(""); }}>
+                      ✗ Bulk Reject ({selected.size})
+                    </button>
+                  </div>
+                )}
+              </div>
+              {selected.size > 0 && (
+                <div className="bulk-bar">
+                  <span>📌 {selected.size} leave(s) selected</span>
+                  <button className="btn-bulk-clear" onClick={() => setSelected(new Set())}>✕ Clear</button>
+                </div>
+              )}
+              {pending.length === 0
+                ? <div className="empty">🎉 No pending approvals!</div>
+                : <table>
+                    <thead>
+                      <tr>
+                        <th><input type="checkbox" checked={selected.size === pending.length && pending.length > 0} onChange={toggleAll} /></th>
+                        <th>Student</th><th>Type</th><th>From</th><th>To</th>
+                        <th>Days</th><th>Reason</th><th>Certificate</th><th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pending.map(l => (
+                        <tr key={l.id} style={{background: selected.has(l.id) ? "#f0f7ff" : ""}}>
+                          <td><input type="checkbox" checked={selected.has(l.id)} onChange={() => toggleSelect(l.id)} /></td>
+                          <td><b>{l.student_name}</b><br/><span style={{fontSize:"11px",color:"#5a7199"}}>{l.student_id}</span></td>
+                          <td>{l.leave_type}</td>
+                          <td>{fmtDate(l.from_date)}</td>
+                          <td>{fmtDate(l.to_date)}</td>
+                          <td>{l.days}</td>
+                          <td style={{maxWidth:"120px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.reason}</td>
+                          <td>{l.certificate ? <a href={`/${l.certificate}`} target="_blank" style={{color:"#1e3a8a",fontWeight:"700"}}>📄 View</a> : "—"}</td>
+                          <td>
+                            <button className="btn-approve" onClick={() => { setModal({ l, mode:"approve" }); setRemark(""); }}>✓</button>
+                            <button className="btn-reject"  onClick={() => { setModal({ l, mode:"reject"  }); setRemark(""); }}>✗</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+              }
+            </div>
+          )}
+          {/* ALL LEAVES: Full leave history with search & filter */}
+          {page === "all-leaves" && (
+            <div className="card">
+              <div style={{display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"18px", paddingBottom:"12px", borderBottom:"2px solid #e8f0fb"}}>
+                <h3 style={{margin:0,border:0,padding:0}}>📊 All Leave Applications</h3>
+                <button className="rc-btn" style={{background:"#2e7dd4",color:"#fff",border:"none",padding:"7px 14px",borderRadius:"7px",fontSize:"12px",fontWeight:"700",cursor:"pointer",fontFamily:"inherit"}}
+                  onClick={() => downloadCSV("/export/all/leaves", "all_leaves.csv")}>
+                  📥 Export
+                </button>
+              </div>
+              <div className="filter-bar">
+                <input placeholder="🔍 Search student..." value={search} onChange={e => setSearch(e.target.value)} />
+                <select value={filter} onChange={e => setFilter(e.target.value)}>
+                  <option value="">All Status</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
+              {filtered.length === 0
+                ? <div className="empty">No applications found.</div>
+                : <table>
+                    <thead>
+                      <tr><th>Student</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th>Remark</th></tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map(l => (
+                        <tr key={l.id}>
+                          <td><b>{l.student_name}</b><br/><span style={{fontSize:"11px",color:"#5a7199"}}>{l.student_id}</span></td>
+                          <td>{l.leave_type}</td>
+                          <td>{fmtDate(l.from_date)}</td>
+                          <td>{fmtDate(l.to_date)}</td>
+                          <td>{l.days}</td>
+                          <td><span className={`badge ${l.status.toLowerCase()}`}>{l.status}</span></td>
+                          <td>{l.remark || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+              }
+            </div>
+          )}
+          {/* ATTENDANCE: Mark daily attendance & view summary */}
+          {page === "attendance" && (
+            <div>
+              <div style={{display:"flex", gap:"8px", marginBottom:"20px"}}>
+                {[["mark","📝 Mark Attendance"],["summary","📊 Attendance Summary"]].map(([key, label]) => (
+                  <button key={key}
+                    onClick={() => { setAttTab(key); if (key === "summary") fetchAttSummary(); }}
+                    style={{padding:"9px 20px", borderRadius:"8px", border:"none", fontFamily:"inherit",
+                      fontSize:"13px", fontWeight:"700", cursor:"pointer",
+                      background: attTab === key ? "#2e7dd4" : "#f0f5ff",
+                      color: attTab === key ? "#fff" : "#1a2744"}}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {attTab === "mark" && (
+                <div className="card">
+                  <div style={{display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"16px", paddingBottom:"12px", borderBottom:"2px solid #e8f0fb", flexWrap:"wrap", gap:"10px"}}>
+                    <h3 style={{margin:0,border:0,padding:0}}>📝 Mark Attendance</h3>
+                    <div className="date-row" style={{margin:0}}>
+                      <label>Date</label>
+                      <input type="date" value={attDate} onChange={e => setAttDate(e.target.value)} />
+                    </div>
+                  </div>
+                  <div style={{display:"flex", gap:"8px", marginBottom:"16px", flexWrap:"wrap"}}>
+                    <span style={{fontSize:"12px", color:"#5a7199", alignSelf:"center", fontWeight:"600"}}>Mark all as:</span>
+                    {["Present","Absent","Late","Holiday"].map(s => (
+                      <button key={s} className={`att-btn ${s.toLowerCase()}`} onClick={() => markAll(s)}>{s}</button>
+                    ))}
+                    <button style={{marginLeft:"auto", padding:"6px 14px", background:"#2e7dd4", color:"#fff", border:"none", borderRadius:"7px", fontSize:"12px", fontWeight:"700", cursor:"pointer", fontFamily:"inherit"}}
+                      onClick={saveAttendance} disabled={attSaving}>
+                      {attSaving ? "Saving..." : "💾 Save Attendance"}
+                    </button>
+                  </div>
+                  {attList.length === 0
+                    ? <div className="empty">No students found.</div>
+                    : <div className="att-grid">
+                        {attList.map(s => (
+                          <div className="att-card" key={s.student_id}>
+                            <div>
+                              <div className="att-name">{s.student_name}</div>
+                              <div className="att-id">{s.student_id}</div>
+                            </div>
+                            <div className="att-status-btns">
+                              {["Present","Absent","Late","Holiday"].map(st => (
+                                <button key={st}
+                                  className={`att-btn ${attDraft[s.student_id] === st ? "active-" + st.toLowerCase() : st.toLowerCase()}`}
+                                  onClick={() => setAttDraft({...attDraft, [s.student_id]: st})}>
+                                  {st}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                  }
+                </div>
+              )}
+              {attTab === "summary" && (
+                <div className="card">
+                  <div style={{display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"18px", paddingBottom:"12px", borderBottom:"2px solid #e8f0fb"}}>
+                    <h3 style={{margin:0,border:0,padding:0}}>📊 Attendance Summary</h3>
+                    <button style={{padding:"7px 14px", background:"#2e7dd4", color:"#fff", border:"none", borderRadius:"7px", fontSize:"12px", fontWeight:"700", cursor:"pointer", fontFamily:"inherit"}}
+                      onClick={() => downloadCSV("/export/attendance/all", "attendance_report.csv")}>
+                      📥 Export
+                    </button>
+                  </div>
+                  {attSummary.length === 0
+                    ? <div className="empty">No attendance data yet.</div>
+                    : <table>
+                        <thead>
+                          <tr><th>Student</th><th>Present</th><th>Absent</th><th>Late</th><th>Working Days</th><th>Attendance %</th></tr>
+                        </thead>
+                        <tbody>
+                          {attSummary.map(s => (
+                            <tr key={s.student_id}>
+                              <td><b>{s.student_name}</b><br/><span style={{fontSize:"11px",color:"#5a7199"}}>{s.student_id}</span></td>
+                              <td style={{color:"#16a34a",fontWeight:"700"}}>{s.present}</td>
+                              <td style={{color:"#dc2626",fontWeight:"700"}}>{s.absent}</td>
+                              <td style={{color:"#f59e0b",fontWeight:"700"}}>{s.late}</td>
+                              <td>{s.working_days}</td>
+                              <td>
+                                <span style={{fontWeight:"700", color: pctColor(s.attendance_pct)}}>{s.attendance_pct}%</span>
+                                <span className="att-pct-bar">
+                                  <span className="att-pct-fill" style={{width: s.attendance_pct + "%", background: pctColor(s.attendance_pct), display:"block"}}></span>
+                                </span>
+                                {s.attendance_pct < 75 && <span style={{fontSize:"10px",color:"#dc2626",marginLeft:"6px"}}>⚠️ Low</span>}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                  }
+                </div>
+              )}
+            </div>
+          )}
+          {/* REPORTS & EXPORT: Download CSV reports */}
+          {page === "reports" && (
+            <div>
+              <div className="welcome-banner" style={{marginBottom:"24px"}}>
+                <div>
+                  <h2>📤 Reports & Export</h2>
+                  <p>Download reports as CSV </p>
+                </div>
+                <div className="wb-icon">📊</div>
+              </div>
+              <div className="card">
+                <h3>📋 Leave Reports</h3>
+                <div className="report-grid">
+                  <div className="report-card">
+                    <div className="rc-icon">📊</div>
+                    <div className="rc-title">All Leave Applications</div>
+                    <div className="rc-desc">Complete leave history for all students — type, dates, status, remarks.</div>
+                    <button className="rc-btn" onClick={() => downloadCSV("/export/all/leaves", "all_leaves.csv")}>📥 Download</button>
+                  </div>
+                  <div className="report-card">
+                    <div className="rc-icon">⏳</div>
+                    <div className="rc-title">Pending Leaves Only</div>
+                    <div className="rc-desc">{pending.length} leave(s) still awaiting approval.</div>
+                    <button className="rc-btn" onClick={() => {
+                      let csv = "Student ID,Student Name,Type,From,To,Days,Reason\n";
+                      pending.forEach(l => { csv += `"${l.student_id}","${l.student_name}","${l.leave_type}","${fmtDate(l.from_date)}","${fmtDate(l.to_date)}","${l.days}","${l.reason}"\n`; });
+                      const a = document.createElement("a");
+                      a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+                      a.download = "pending_leaves.csv"; a.click();
+                    }}>📥 Download</button>
+                  </div>
+                  <div className="report-card">
+                    <div className="rc-icon">✅</div>
+                    <div className="rc-title">Approved Leaves</div>
+                    <div className="rc-desc">{approved} approved leave(s) across all students.</div>
+                    <button className="rc-btn" onClick={() => {
+                      const rows = leaves.filter(l => l.status === "Approved");
+                      let csv = "Student ID,Student Name,Type,From,To,Days,Remark\n";
+                      rows.forEach(l => { csv += `"${l.student_id}","${l.student_name}","${l.leave_type}","${fmtDate(l.from_date)}","${fmtDate(l.to_date)}","${l.days}","${l.remark||""}"\n`; });
+                      const a = document.createElement("a");
+                      a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+                      a.download = "approved_leaves.csv"; a.click();
+                    }}>📥 Download</button>
+                  </div>
+                </div>
+              </div>
+              <div className="card">
+                <h3>📅 Attendance Reports</h3>
+                <div className="report-grid">
+                  <div className="report-card">
+                    <div className="rc-icon">📅</div>
+                    <div className="rc-title">Full Attendance Report</div>
+                    <div className="rc-desc">All attendance records — every student, every date marked.</div>
+                    <button className="rc-btn" onClick={() => downloadCSV("/export/attendance/all", "attendance_report.csv")}>📥 Download</button>
+                  </div>
+                  <div className="report-card">
+                    <div className="rc-icon">⚠️</div>
+                    <div className="rc-title">Low Attendance Alert</div>
+                    <div className="rc-desc">Students with attendance below 75% — needs attention.</div>
+                    <button className="rc-btn" onClick={() => {
+                      const low = attSummary.filter(s => s.attendance_pct < 75 && s.working_days > 0);
+                      if (low.length === 0) { showToast("✅ No students below 75%"); return; }
+                      let csv = "Student ID,Student Name,Present,Absent,Late,Working Days,Attendance %\n";
+                      low.forEach(s => { csv += `"${s.student_id}","${s.student_name}","${s.present}","${s.absent}","${s.late}","${s.working_days}","${s.attendance_pct}%"\n`; });
+                      const a = document.createElement("a");
+                      a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+                      a.download = "low_attendance.csv"; a.click();
+                    }}>📥 Download</button>
+                  </div>
+                </div>
+              </div>
+              <div className="card">
+                <h3>⚡ Quick Stats</h3>
+                <div className="stats" style={{marginBottom:0}}>
+                  <div className="stat-box blue"><div className="stat-icon blue">📋</div><div className="stat-info"><div className="num">{leaves.length}</div><div className="lbl">Total Leaves</div></div></div>
+                  <div className="stat-box orange"><div className="stat-icon orange">⏳</div><div className="stat-info"><div className="num">{pending.length}</div><div className="lbl">Pending</div></div></div>
+                  <div className="stat-box green"><div className="stat-icon green">✅</div><div className="stat-info"><div className="num">{approved}</div><div className="lbl">Approved</div></div></div>
+                  <div className="stat-box red"><div className="stat-icon red">❌</div><div className="stat-info"><div className="num">{rejected}</div><div className="lbl">Rejected</div></div></div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      {/* Modal: Confirm single leave approve/reject */}
+      {modal && (
+        <div className="overlay" onClick={e => { if (e.target.className === "overlay") setModal(null); }}>
+          <div className="modal">
+            <h3>{modal.mode === "approve" ? "✅ Approve Leave" : "❌ Reject Leave"}</h3>
+            {[["Student", modal.l.student_name], ["ID", modal.l.student_id], ["Type", modal.l.leave_type],
+              ["From", fmtDate(modal.l.from_date)], ["To", fmtDate(modal.l.to_date)], ["Days", modal.l.days], ["Reason", modal.l.reason]
+            ].map(([k, v]) => (
+              <div className="modal-row" key={k}><span className="ml">{k}</span><span className="mv">{v}</span></div>
+            ))}
+            <textarea placeholder="Add a remark (optional)..." value={remark} onChange={e => setRemark(e.target.value)} />
+            <div className="modal-btns">
+              {modal.mode === "approve"
+                ? <button className="mbtn-approve" onClick={() => decide(modal.l.id, "Approved")}>✅ Approve</button>
+                : <button className="mbtn-reject"  onClick={() => decide(modal.l.id, "Rejected")}>❌ Reject</button>
+              }
+              <button className="mbtn-cancel" onClick={() => setModal(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal: Confirm bulk leave approve/reject */}
+      {bulkModal && (
+        <div className="overlay" onClick={e => { if (e.target.className === "overlay") setBulkModal(null); }}>
+          <div className="modal">
+            <h3>{bulkModal === "approve" ? "✅ Bulk Approve" : "❌ Bulk Reject"} — {selected.size} Leave(s)</h3>
+            <p style={{fontSize:"13px", color:"#5a7199", marginBottom:"14px"}}>
+              This will {bulkModal} all {selected.size} selected leave request(s) and send email notifications.
+            </p>
+            <textarea placeholder="Add a remark for all (optional)..." value={bulkRemark} onChange={e => setBulkRemark(e.target.value)} />
+            <div className="modal-btns">
+              {bulkModal === "approve"
+                ? <button className="mbtn-approve" onClick={() => bulkDecide("Approved")}>✅ Approve All</button>
+                : <button className="mbtn-reject"  onClick={() => bulkDecide("Rejected")}>❌ Reject All</button>
+              }
+              <button className="mbtn-cancel" onClick={() => setBulkModal(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Toast notification */}
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<Teacher />);
+</script>
+</body>
+</html>

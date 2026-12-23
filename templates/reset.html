@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reset Password</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box; margin: 0; padding: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        background: #dbeafe;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        background: #fff;
+        border: 2px solid #1e3a8a;
+        border-radius: 12px;
+        padding: 44px 40px;
+        width: 100%;
+        max-width: 420px;
+        box-shadow: 0 4px 20px rgba(30, 58, 138, 0.15);
+      }
+      .brand {
+        text-align: center;
+        margin-bottom: 28px;
+      }
+      .brand h1 {
+        font-size: 24px;
+        color: #1e3a8a;
+        font-weight: 800;
+      }
+      .brand p {
+        font-size: 13px;
+        color: #64748b;
+        margin-top: 4px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #1e3a8a;
+        margin-bottom: 5px;
+        margin-top: 14px;
+        text-transform: uppercase;
+      }
+      input {
+        width: 100%;
+        padding: 11px 13px;
+        border: 1.5px solid #bfdbfe;
+        border-radius: 8px;
+        font-size: 14px;
+        outline: none;
+        background: #f0f9ff;
+      }
+      input:focus {
+        border-color: #1e3a8a;
+      }
+      .btn {
+        width: 100%;
+        margin-top: 22px;
+        padding: 12px;
+        background: #1e3a8a;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background: #1e40af;
+      }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .err {
+        color: #dc2626;
+        font-size: 13px;
+        margin-top: 10px;
+        text-align: center;
+      }
+      .ok {
+        color: #16a34a;
+        font-size: 13px;
+        margin-top: 10px;
+        text-align: center;
+      }
+      .divider {
+        height: 1px;
+        background: #bfdbfe;
+        margin: 20px 0;
+      }
+      .links {
+        text-align: center;
+        font-size: 13px;
+        color: #64748b;
+      }
+      .links a {
+        color: #1e3a8a;
+        font-weight: 700;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel">
+      const { useState } = React;
+      const API = "http://127.0.0.1:8000";
+      function Reset() {
+        const [form, setForm] = useState({
+          id_number: "",
+          new_password: "",
+          confirm: "",
+        });
+        const [err, setErr] = useState("");
+        const [ok, setOk] = useState("");
+        const [loading, setLoading] = useState(false);
+        const set = (e) =>
+          setForm({ ...form, [e.target.name]: e.target.value });
+        async function submit(e) {
+          e.preventDefault();
+          setErr("");
+          setOk("");
+          if (form.new_password.length < 8) {
+            setErr("Min 8 characters.");
+            return;
+          }
+          if (form.new_password !== form.confirm) {
+            setErr("Passwords do not match.");
+            return;
+          }
+          setLoading(true);
+          try {
+            const res = await fetch(`${API}/reset-password`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id_number: form.id_number,
+                new_password: form.new_password,
+              }),
+            });
+            const r = await res.json();
+            if (r.error) {
+              setErr(r.error);
+            } else {
+              setOk("Password reset! Redirecting...");
+              setTimeout(() => {
+                window.location.href = "/login";
+              }, 1500);
+            }
+          } catch {
+            setErr("Server error.");
+          }
+          setLoading(false);
+        }
+        return (
+          <div className="card">
+            <div className="brand">
+              <h1>🔒 Reset Password</h1>
+              <p>Enter your ID and set a new password</p>
+            </div>
+            <form onSubmit={submit}>
+              <label>ID Number</label>
+              <input
+                name="id_number"
+                placeholder="Enter your ID"
+                value={form.id_number}
+                onChange={set}
+                required
+              />
+              <label>New Password</label>
+              <input
+                name="new_password"
+                type="password"
+                placeholder="Min 8 characters"
+                value={form.new_password}
+                onChange={set}
+                required
+              />
+              <label>Confirm Password</label>
+              <input
+                name="confirm"
+                type="password"
+                placeholder="Repeat new password"
+                value={form.confirm}
+                onChange={set}
+                required
+              />
+              {err && <p className="err">{err}</p>}
+              {ok && <p className="ok">{ok}</p>}
+              <button className="btn" type="submit" disabled={loading}>
+                {loading ? "Resetting..." : "Reset Password"}
+              </button>
+            </form>
+            <div className="divider" />
+            <div className="links">
+              <p>
+                Remembered it? <a href="/login">Back to Login</a>
+              </p>
+            </div>
+          </div>
+        );
+      }
+      ReactDOM.createRoot(document.getElementById("root")).render(<Reset />);
+    </script>
+  </body>
+</html>

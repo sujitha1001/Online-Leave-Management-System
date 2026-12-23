@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Portal</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .notif-dot { width: 8px; height: 8px; background: #dc2626; border-radius: 50%; display: inline-block; margin-left: 6px; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+    .notif-card { display:flex; gap:14px; align-items:flex-start; padding:14px 16px; border-radius:10px; margin-bottom:10px; transition: all 0.2s; }
+    .notif-card.unread { box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+    .notif-card .notif-body { flex: 1; }
+    .notif-card .notif-title { font-weight:700; font-size:14px; }
+    .notif-card .notif-sub { font-size:13px; color:#334155; margin-top:3px; }
+    .notif-card .notif-remark { font-size:12px; color:#5a7199; margin-top:4px; }
+    .notif-card .notif-time { font-size:11px; color:#94a3b8; margin-top:4px; }
+    .mark-read-btn { font-size:11px; color:#2e7dd4; font-weight:600; cursor:pointer; background:none; border:none; font-family:inherit; padding:0; margin-top:6px; }
+    .att-summary-row { display: grid; grid-template-columns: repeat(4,1fr); gap:12px; margin-bottom:20px; }
+    .att-mini-card { background:#f8faff; border:1.5px solid #d0dff5; border-radius:10px; padding:14px; text-align:center; }
+    .att-mini-card .amc-num { font-size:26px; font-weight:800; }
+    .att-mini-card .amc-lbl { font-size:11px; color:#5a7199; margin-top:3px; }
+    .att-pct-big { text-align:center; font-size:38px; font-weight:800; margin: 4px 0; }
+    .cal-tooltip { position:relative; }
+    .cal-tooltip:hover .cal-tip { display:block; }
+    .cal-tip { display:none; position:absolute; bottom:110%; left:50%; transform:translateX(-50%); background:#1a2744; color:#fff; font-size:11px; padding:5px 10px; border-radius:6px; white-space:nowrap; z-index:10; }
+    .toast { position:fixed; bottom:28px; right:28px; background:#0f2d5e; color:#fff; padding:12px 22px; border-radius:10px; font-size:13px; font-weight:600; box-shadow:0 4px 16px rgba(0,0,0,0.2); z-index:999; animation:slideup 0.3s; }
+    @keyframes slideup { from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);} }
+    .unread-badge { display:inline-flex; align-items:center; justify-content:center; background:#dc2626; color:#fff; font-size:10px; font-weight:800; border-radius:50%; width:18px; height:18px; margin-left:4px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const API = "http://127.0.0.1:8000";
+function Student() {
+  // Get student information (set on login)
+  const id = localStorage.getItem("id");
+  const name = localStorage.getItem("name") || "Student";
+  const [page, setPage] = useState("dashboard");
+  // Leave applications data
+  const [leaves, setLeaves] = useState([]);
+  const [balance, setBalance] = useState(null);
+  const [form, setForm] = useState({ leave_type:"", days:"", from_date:"", to_date:"", reason:"" });
+  const [cert, setCert] = useState(null);
+  const [err, setErr] = useState("");
+  const [ok, setOk] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [calYear, setCalYear] = useState(new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState(new Date().getMonth());
+  // Notifications (approved/rejected leaves)
+  const [notifs, setNotifs] = useState([]);
+  // Attendance records and summary
+  const [attData, setAttData] = useState([]);
+  const [attSummary, setAttSummary] = useState(null);
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    // Redirect to login if not authenticated
+    if (!id) { alert("Please login."); window.location.href = "/login"; return; }
+    loadLeaves(); loadBalance(); loadNotifs(); loadAttendance();
+  }, []);
+  function showToast(msg) { setToast(msg); setTimeout(() => setToast(""), 3000); }
+  // Format date from YYYY-MM-DD to DD MMM YYYY (e.g. 11 May 2026)
+  function fmtDate(d) {
+    if (!d) return "";
+    const dt = new Date(d + "T00:00:00");
+    const dd = String(dt.getDate()).padStart(2,"0");
+    const mm = String(dt.getMonth()+1).padStart(2,"0");
+    const yyyy = dt.getFullYear();
+    return dd + "-" + mm + "-" + yyyy;
+  }
+
+  // Load student's leave applications
+  function loadLeaves() {
+    fetch(`${API}/leaves/${id}`).then(r => r.json()).then(d => setLeaves(Array.isArray(d) ? d : [])).catch(() => setLeaves([]));
+  }
+  // Load leave balance (sick/personal/emergency)
+  function loadBalance() {
+    fetch(`${API}/leave-balance/${id}`).then(r => r.json()).then(d => setBalance(d)).catch(() => setBalance(null));
+  }
+  // Load notifications for this student
+  function loadNotifs() {
+    fetch(`${API}/notifications/${id}`).then(r => r.json()).then(d => setNotifs(Array.isArray(d) ? d : [])).catch(() => setNotifs([]));
+  }
+  // Load attendance records and summary
+  function loadAttendance() {
+    fetch(`${API}/attendance/${id}`).then(r => r.json()).then(d => setAttData(Array.isArray(d) ? d : [])).catch(() => setAttData([]));
+    fetch(`${API}/attendance/summary/${id}`).then(r => r.json()).then(d => setAttSummary(d)).catch(() => setAttSummary(null));
+  }
+  // Mark a single notification as read
+  async function markRead(leaveId) {
+    try {
+      await fetch(`${API}/notifications/mark-read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leave_id: leaveId, student_id: id })
+      });
+      setNotifs(notifs.map(n => n.id === leaveId ? {...n, read: true} : n));
+    } catch {} }
+  // Mark all unread notifications as read
+  async function markAllRead() {
+    const unread = notifs.filter(n => !n.read);
+    for (const n of unread) await markRead(n.id);
+    showToast("✅ All notifications marked as read"); }
+  function goPage(p) { setPage(p); setErr(""); setOk(""); }
+  // Submit leave application form to server
+  async function submitLeave(e) {
+    e.preventDefault(); setErr(""); setOk("");
+    if (new Date(form.to_date) < new Date(form.from_date)) { setErr("To date cannot be before from date."); return; }
+    setLoading(true);
+    const fd = new FormData();
+    fd.append("student_id", id);
+    fd.append("leave_type", form.leave_type);
+    fd.append("from_date", form.from_date);
+    fd.append("to_date", form.to_date);
+    fd.append("days", parseInt(form.days));
+    fd.append("reason", form.reason);
+    if (cert) fd.append("certificate", cert);
+    try {
+      const res = await fetch(`${API}/apply-leave`, { method:"POST", body:fd });
+      const r   = await res.json();
+      if (r.error) { setErr(r.error); }
+      else {
+        setOk("✅ Leave submitted successfully!");
+        setForm({ leave_type:"", days:"", from_date:"", to_date:"", reason:"" });
+        setCert(null);
+        loadLeaves(); loadBalance();
+        setTimeout(() => { setOk(""); goPage("my-leaves"); }, 1500);
+      }
+    } catch { setErr("Server error."); }
+    setLoading(false);
+  }
+  // Download student leave history as CSV
+  function downloadCSV() {
+    let csv = "Leave Type,From,To,Days,Status,Remark\n";
+    leaves.forEach(l => { csv += `"${l.leave_type}","${fmtDate(l.from_date)}","${fmtDate(l.to_date)}","${l.days}","${l.status}","${l.remark||""}"\n`; });
+    const a = document.createElement("a");
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+    a.download = "leave_report.csv"; a.click();
+  }
+  function downloadAttCSV() {
+    let csv = "Date,Status,Note\n";
+    attData.forEach(a => { csv += `"${fmtDate(a.date)}","${a.status}","${a.note||""}"\n`; });
+    const a = document.createElement("a");
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+    a.download = `attendance_${id}.csv`; a.click();
+  }
+  const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function prevMonth() { if (calMonth===0){setCalMonth(11);setCalYear(calYear-1);}else setCalMonth(calMonth-1); }
+  function nextMonth() { if (calMonth===11){setCalMonth(0);setCalYear(calYear+1);}else setCalMonth(calMonth+1); }
+  function daysInMonth(y,m) { return new Date(y,m+1,0).getDate(); }
+  function firstDay(y,m) { return new Date(y,m,1).getDay(); }
+  function leaveOnDay(day) {
+    const d = calYear+"-"+String(calMonth+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+    return leaves.find(l => l.from_date <= d && l.to_date >= d);
+  }
+  function attOnDay(day) {
+    const d = calYear+"-"+String(calMonth+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+    return attData.find(a => a.date === d);
+  }
+  const pendingCount = leaves.filter(l => l.status === "Pending").length;
+  const approvedCount = leaves.filter(l => l.status === "Approved").length;
+  const rejectedCount = leaves.filter(l => l.status === "Rejected").length;
+  const unreadCount = notifs.filter(n => !n.read).length;
+  const pctColor = (p) => p >= 75 ? "#16a34a" : p >= 50 ? "#f59e0b" : "#dc2626";
+  const pageTitle = { dashboard:"Dashboard", apply:"Apply Leave", "my-leaves":"My Leaves", notifications:"Notifications", calendar:"Calendar", attendance:"My Attendance", export:"Export Report" };
+  return (
+    <div className="app-layout">
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <div className="brand-icon">📋</div>
+          <div className="brand-text"><h2>OLMS</h2><p>Online Leave Management</p></div>
+        </div>
+        <nav className="sidebar-nav">
+          <div className="nav-label">Navigation</div>
+          {[
+            ["dashboard",  "🏠", "Dashboard"],
+            ["apply", "📝", "Apply Leave"],
+            ["my-leaves", "📊", "My Leaves"],
+            ["notifications","🔔", "Notifications"],
+            ["calendar", "📅", "Calendar"],
+            ["attendance", "✅", "My Attendance"],
+            ["export", "📤", "Export Report"],
+          ].map(([key, icon, label]) => (
+            <div key={key} className={"nav-item"+(page===key?" active":"")} onClick={() => goPage(key)}>
+              <span className="nav-icon">{icon}</span>
+              {label}
+              {key === "notifications" && unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-user">
+          <div className="user-icon">🎓</div>
+          <div>
+            <div className="u-name">{name}</div>
+            <div className="u-role">Student · {id}</div>
+          </div>
+        </div>
+      </aside>
+      <div className="main-content">
+        <div className="topbar">
+          <div className="topbar-left">
+            <h2>{pageTitle[page]}</h2>
+            <p>OLMS · Student Portal</p>
+          </div>
+          <div className="topbar-right">
+            {unreadCount > 0 && (
+              <div style={{background:"#fee2e2",color:"#991b1b",borderRadius:"7px",padding:"6px 12px",fontSize:"12px",fontWeight:"700",cursor:"pointer"}} onClick={() => goPage("notifications")}>
+                🔔 {unreadCount} new
+              </div>
+            )}
+            <button className="logout-btn" onClick={() => { localStorage.clear(); window.location.href="/login"; }}>🚪 Logout</button>
+          </div>
+        </div>
+        <div className="page">
+          {/* DASHBOARD: Overview stats and quick links */}
+          {page === "dashboard" && (
+            <div>
+              <div className="welcome-banner">
+                <div><h2>Welcome back, {name}! 👋</h2><p>Manage your leave applications here.</p></div>
+                <div className="wb-icon">🎓</div>
+              </div>
+              {balance && (balance.sick_remaining <= 2 || balance.personal_remaining <= 1 || balance.emergency_remaining <= 1) && (
+                <div style={{background:"#fef3c7",border:"1.5px solid #f59e0b",borderRadius:"10px",padding:"12px 18px",marginBottom:"18px",display:"flex",gap:"10px",alignItems:"center"}}>
+                  <span style={{fontSize:"22px"}}>⚠️</span>
+                  <div>
+                    <b style={{color:"#92400e"}}>Low Leave Balance Warning</b>
+                    <div style={{fontSize:"13px",color:"#92400e",marginTop:"3px"}}>
+                      {balance.sick_remaining <= 2 && <span>Sick: {balance.sick_remaining} left &nbsp;</span>}
+                      {balance.personal_remaining <= 1 && <span>Personal: {balance.personal_remaining} left &nbsp;</span>}
+                      {balance.emergency_remaining <= 1 && <span>Emergency: {balance.emergency_remaining} left</span>}
+                    </div>
+                  </div>
+                </div>
+              )}
+              {attSummary && attSummary.attendance_pct < 75 && attSummary.working_days > 0 && (
+                <div style={{background:"#fee2e2",border:"1.5px solid #fca5a5",borderRadius:"10px",padding:"12px 18px",marginBottom:"18px",display:"flex",gap:"10px",alignItems:"center"}}>
+                  <span style={{fontSize:"22px"}}>🚨</span>
+                  <div>
+                    <b style={{color:"#991b1b"}}>Low Attendance Alert</b>
+                    <div style={{fontSize:"13px",color:"#991b1b",marginTop:"3px"}}>
+                      Your attendance is <b>{attSummary.attendance_pct}%</b> — below the required 75%. Please attend classes regularly.
+                    </div>
+                  </div>
+                </div>
+              )}
+              {balance && (
+                <div className="card" style={{marginBottom:"20px"}}>
+                  <h3>📊 Leave Balance</h3>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"14px",marginTop:"8px"}}>
+                    {[
+                      ["🏥","Sick Leave",balance.sick_remaining,balance.sick_total,"#0369a1"],
+                      ["🙋","Personal",balance.personal_remaining,balance.personal_total,"#0f766e"],
+                      ["🚨","Emergency",balance.emergency_remaining,balance.emergency_total,"#991b1b"],
+                    ].map(([icon,label,rem,total,color]) => (
+                      <div key={label} style={{background:"#f8faff",border:"1.5px solid #d0dff5",borderRadius:"10px",padding:"14px",textAlign:"center"}}>
+                        <div style={{fontSize:"24px"}}>{icon}</div>
+                        <div style={{fontSize:"12px",color:"#5a7199",margin:"4px 0"}}>{label}</div>
+                        <div style={{fontSize:"26px",fontWeight:"800",color}}>{Math.max(0,rem)}</div>
+                        <div style={{fontSize:"11px",color:"#5a7199"}}>of {total} days</div>
+                        <div style={{background:"#e0eaff",borderRadius:"4px",height:"5px",marginTop:"8px"}}>
+                          <div style={{background:color,height:"5px",borderRadius:"4px",width:Math.max(0,(rem/total)*100)+"%"}}></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="big-boxes">
+                {[
+                  { page:"dashboard", cls:"bb-blue",  icon:"📋", title:"Dashboard",   sub:"Overview of your leaves",            num:leaves.length,    cta:null },
+                  { page:"apply",     cls:"bb-sky",   icon:"📝", title:"Apply Leave", sub:"Submit a new request",               num:null,             cta:"Tap to apply →" },
+                  { page:"my-leaves", cls:"bb-teal",  icon:"📊", title:"My Leaves",   sub:`${pendingCount} pending · ${approvedCount} approved`, num:leaves.length, cta:null },
+                ].map(({page:p, cls, icon, title, sub, num, cta}) => (
+                  <div key={p} className={`big-box ${cls}`} onClick={() => goPage(p)}
+                    style={{display:"flex",flexDirection:"column",justifyContent:"space-between",minHeight:"150px",padding:"20px 22px",cursor:"pointer"}}>
+                    <div style={{background:"rgba(255,255,255,0.18)",borderRadius:"10px",width:"42px",height:"42px",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"20px"}}>{icon}</div>
+                    <div>
+                      <div className="btitle" style={{fontSize:"16px",fontWeight:"700",marginBottom:"4px"}}>{title}</div>
+                      <div className="bsub" style={{fontSize:"13px",opacity:0.85}}>{sub}</div>
+                      {num !== null && <div className="bnum" style={{marginTop:"8px"}}>{num}</div>}
+                      {cta && <div style={{fontSize:"13px",opacity:0.8,marginTop:"12px",borderTop:"1px solid rgba(255,255,255,0.25)",paddingTop:"10px"}}>{cta}</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="card" style={{marginBottom:"20px"}}>
+                <h3>⚡ Quick Actions</h3>
+                <div className="quick-links">
+                  {[
+                    ["apply","📝","Apply Leave","New request"],
+                    ["my-leaves","🗂️","My History","All my leaves"],
+                    ["notifications","🔔","Notifications","Status updates"],
+                    ["calendar","📅","Calendar","Visual view"],
+                    ["attendance","✅","Attendance","My records"],
+                    ["export","📤","Export","Download report"],
+                  ].map(([p,icon,nm,desc]) => (
+                    <div key={p} className="ql-tile" onClick={() => goPage(p)}>
+                      <span className="ql-icon">{icon}</span>
+                      <div>
+                        <div className="ql-name">{nm}</div>
+                        <div className="ql-desc">{desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="stats">
+                <div className="stat-box blue"><div className="stat-icon blue">📋</div><div className="stat-info"><div className="num">{leaves.length}</div><div className="lbl">Total</div></div></div>
+                <div className="stat-box orange"><div className="stat-icon orange">⏳</div><div className="stat-info"><div className="num">{pendingCount}</div><div className="lbl">Pending</div></div></div>
+                <div className="stat-box green"><div className="stat-icon green">✅</div><div className="stat-info"><div className="num">{approvedCount}</div><div className="lbl">Approved</div></div></div>
+                <div className="stat-box red"><div className="stat-icon red">❌</div><div className="stat-info"><div className="num">{rejectedCount}</div><div className="lbl">Rejected</div></div></div>
+              </div>
+            </div>
+          )}
+          {/* APPLY LEAVE: Submit a new leave application */}
+          {page === "apply" && (
+            <div>
+              {/* Header banner */}
+              <div style={{background:"linear-gradient(135deg,#1565c0 0%,#1e88e5 60%,#42a5f5 100%)",borderRadius:"14px",padding:"24px 28px",marginBottom:"22px",display:"flex",alignItems:"center",gap:"18px",boxShadow:"0 4px 18px rgba(21,101,192,0.18)"}}>
+                <div style={{background:"rgba(255,255,255,0.18)",borderRadius:"12px",width:"52px",height:"52px",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"26px",flexShrink:0}}>📝</div>
+                <div>
+                  <div style={{color:"#fff",fontWeight:"800",fontSize:"20px",marginBottom:"4px"}}>Apply Leave</div>
+                  <div style={{color:"rgba(255,255,255,0.82)",fontSize:"13px"}}>Fill in the details below to submit a new leave request</div>
+                </div>
+              </div>
+              <div className="card">
+                {err && <div className="msg-error">{err}</div>}
+                {ok  && <div className="msg-success">{ok}</div>}
+                {/* Leave balance reminder */}
+                {balance && (
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"10px",marginBottom:"20px",padding:"14px",background:"#f0f7ff",borderRadius:"10px",border:"1.5px solid #dbeafe"}}>
+                    {[
+                      ["🏥","Sick",balance.sick_remaining,balance.sick_total,"#0369a1"],
+                      ["🙋","Personal",balance.personal_remaining,balance.personal_total,"#0f766e"],
+                      ["🚨","Emergency",balance.emergency_remaining,balance.emergency_total,"#991b1b"],
+                    ].map(([icon,lbl,rem,total,col]) => (
+                      <div key={lbl} style={{textAlign:"center"}}>
+                        <div style={{fontSize:"15px"}}>{icon}</div>
+                        <div style={{fontSize:"18px",fontWeight:"800",color:col}}>{Math.max(0,rem)}</div>
+                        <div style={{fontSize:"10px",color:"#5a7199"}}>{lbl} left</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <form onSubmit={submitLeave}>
+                  <div className="row">
+                    <div className="col">
+                      <label>Leave Type</label>
+                      <select value={form.leave_type} onChange={e => setForm({...form,leave_type:e.target.value})} required>
+                        <option value="">Select type</option>
+                        <option value="🏥 Sick Leave">🏥 Sick Leave</option>
+                        <option value="🙋 Personal Leave">🙋 Personal Leave</option>
+                        <option value="🚨 Emergency Leave">🚨 Emergency Leave</option>
+                        <option value="👨‍👩‍👧 Family Emergency">👨‍👩‍👧 Family Emergency</option>
+                        <option value="📌 Other">📌 Other</option>
+                      </select>
+                    </div>
+                    <div className="col">
+                      <label>No. of Days</label>
+                      <input type="number" min="1" max="30" placeholder="e.g. 2" value={form.days} onChange={e => setForm({...form,days:e.target.value})} required />
+                    </div>
+                  </div>
+                  <div className="row">
+                    <div className="col"><label>From Date</label><input type="date" value={form.from_date} onChange={e => setForm({...form,from_date:e.target.value})} required /></div>
+                    <div className="col"><label>To Date</label><input type="date" value={form.to_date} onChange={e => setForm({...form,to_date:e.target.value})} required /></div>
+                  </div>
+                  <div style={{marginBottom:"14px"}}>
+                    <label>Reason</label>
+                    <textarea placeholder="Describe your reason for leave..." value={form.reason} onChange={e => setForm({...form,reason:e.target.value})} required />
+                  </div>
+                  {form.leave_type.includes("Sick") && (
+                    <div style={{marginBottom:"14px"}}>
+                      <label>Medical Certificate (optional)</label>
+                      <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setCert(e.target.files[0])} style={{background:"#fff"}} />
+                    </div>
+                  )}
+                  {form.leave_type.includes("Emergency") && (
+                    <div style={{background:"#fff7ed",border:"1.5px solid #f59e0b",borderRadius:"8px",padding:"10px 14px",marginBottom:"14px",fontSize:"13px",color:"#92400e"}}>
+                      🚨 <b>Emergency Leave:</b> Your parent will be notified via email automatically.
+                    </div>
+                  )}
+                  <div style={{display:"flex",gap:"12px",marginTop:"6px"}}>
+                    <button type="button" onClick={() => goPage("dashboard")} style={{flex:"0 0 auto",padding:"11px 20px",background:"#f1f5f9",color:"#475569",border:"none",borderRadius:"8px",fontSize:"14px",fontWeight:"600",cursor:"pointer",fontFamily:"inherit"}}>
+                      ← Back
+                    </button>
+                    <button type="submit" className="submit-btn" disabled={loading} style={{flex:1}}>
+                      {loading ? "⏳ Submitting..." : "📤 Submit Application"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+          {/* MY LEAVES: View all submitted leave applications */}
+          {page === "my-leaves" && (
+            <div className="card">
+              <h3>📊 My Leave History</h3>
+              {leaves.length === 0
+                ? <div className="empty">No leave applications yet.</div>
+                : <table>
+                    <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th>Remark</th></tr></thead>
+                    <tbody>
+                      {leaves.map(l => (
+                        <tr key={l.id}>
+                          <td>{l.leave_type}</td><td>{fmtDate(l.from_date)}</td><td>{fmtDate(l.to_date)}</td><td>{l.days}</td>
+                          <td><span className={"badge "+l.status.toLowerCase()}>{l.status}</span></td>
+                          <td>{l.remark || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+              }
+            </div>
+          )}
+            {/* NOTIFICATIONS: Leave approval/reject alerts */}
+          {page === "notifications" && (
+            <div className="card">
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"18px",paddingBottom:"12px",borderBottom:"2px solid #e8f0fb"}}>
+                <h3 style={{margin:0,border:0,padding:0}}>
+                  🔔 Notifications
+                  {unreadCount > 0 && <span className="unread-badge">{unreadCount}</span>}
+                </h3>
+                {unreadCount > 0 && (
+                  <button className="mark-read-btn" style={{fontSize:"13px"}} onClick={markAllRead}>✓ Mark all as read</button>
+                )}
+              </div>
+              <div style={{background:"#eff6ff",border:"1.5px solid #bfdbfe",borderRadius:"8px",padding:"12px 16px",marginBottom:"18px",fontSize:"13px",color:"#1e3a8a"}}>
+                ✉️ <b>Email Alerts:</b> You automatically receive an email whenever your leave is approved or rejected.
+              </div>
+              {notifs.length === 0
+                ? <div className="empty">No notifications yet. They appear here once a teacher acts on your leave.</div>
+                : notifs.map(n => (
+                    <div key={n.id} className={`notif-card ${n.read ? "" : "unread"}`}
+                      style={{
+                        background: n.read
+                          ? (n.status==="Approved" ? "#f0fdf4" : "#fff8f8")
+                          : (n.status==="Approved" ? "#dcfce7" : "#fee2e2"),
+                        border: "1.5px solid " + (n.status==="Approved" ? (n.read?"#bbf7d0":"#86efac") : (n.read?"#fecdd3":"#fca5a5"))
+                      }}>
+                      <span style={{fontSize:"24px"}}>{n.status==="Approved" ? "✅" : "❌"}</span>
+                      <div className="notif-body">
+                        <div className="notif-title" style={{color: n.status==="Approved" ? "#166534" : "#991b1b"}}>
+                          Leave {n.status}
+                          {!n.read && <span className="notif-dot" />}
+                        </div>
+                        <div className="notif-sub">{n.leave_type} · {fmtDate(n.from_date)} to {fmtDate(n.to_date)} · {n.days} day(s)</div>
+                        {n.remark && <div className="notif-remark">💬 Remark: {n.remark}</div>}
+                        <div className="notif-time">Applied: {fmtDate(n.applied_on)}</div>
+                        {!n.read && (
+                          <button className="mark-read-btn" onClick={() => markRead(n.id)}>✓ Mark as read</button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+              }
+            </div>
+          )}
+          {/* CALENDAR: Monthly view of leaves */}
+          {page === "calendar" && (
+            <div className="card">
+              <h3>📅 Leave Calendar</h3>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"16px"}}>
+                <button onClick={prevMonth} style={{background:"#eff6ff",border:"1.5px solid #bfdbfe",borderRadius:"8px",padding:"7px 16px",cursor:"pointer",fontWeight:"700",color:"#1e3a8a",fontSize:"16px"}}>‹</button>
+                <b style={{fontSize:"16px",color:"#1e3a8a"}}>{monthNames[calMonth]} {calYear}</b>
+                <button onClick={nextMonth} style={{background:"#eff6ff",border:"1.5px solid #bfdbfe",borderRadius:"8px",padding:"7px 16px",cursor:"pointer",fontWeight:"700",color:"#1e3a8a",fontSize:"16px"}}>›</button>
+              </div>
+              <div style={{display:"flex",gap:"16px",marginBottom:"12px",fontSize:"12px",flexWrap:"wrap"}}>
+                {[["#dcfce7","#166534","Leave Approved"],["#fef3c7","#92400e","Leave Pending"],
+                  ["#fee2e2","#991b1b","Leave Rejected"],["#e0f2fe","#0369a1","Present"],
+                  ["#fce7f3","#9d174d","Absent"]].map(([bg,col,lbl]) => (
+                  <div key={lbl} style={{display:"flex",alignItems:"center",gap:"6px"}}>
+                    <div style={{width:"14px",height:"14px",borderRadius:"3px",background:bg,border:"1px solid "+col}}></div>
+                    <span style={{color:col,fontWeight:"600"}}>{lbl}</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:"4px"}}>
+                {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d => (
+                  <div key={d} style={{textAlign:"center",fontSize:"11px",fontWeight:"700",color:"#5a7199",padding:"6px 0"}}>{d}</div>
+                ))}
+                {Array(firstDay(calYear,calMonth)).fill(0).map((_,i) => <div key={"e"+i}></div>)}
+                {Array(daysInMonth(calYear,calMonth)).fill(0).map((_,i) => {
+                  const day = i+1;
+                  const lv  = leaveOnDay(day);
+                  const at  = attOnDay(day);
+                  const today = new Date();
+                  const isToday = today.getFullYear()===calYear && today.getMonth()===calMonth && today.getDate()===day;
+                  let bg = "#f8faff";
+                  let tooltip = "";
+                  if (lv) {
+                    bg = lv.status==="Approved" ? "#dcfce7" : lv.status==="Rejected" ? "#fee2e2" : "#fef3c7";
+                    tooltip = lv.leave_type+" – "+lv.status;
+                  } else if (at) {
+                    if (at.status==="Present") bg="#e0f2fe";
+                    else if (at.status==="Absent") bg="#fce7f3";
+                    else if (at.status==="Late") bg="#fef9c3";
+                    tooltip = "Attendance: "+at.status;
+                  }
+                  return (
+                    <div key={day} className="cal-tooltip"
+                      style={{background:bg, border:isToday?"2px solid #1e3a8a":"1px solid #e0eaff",
+                        borderRadius:"6px",padding:"6px 4px",textAlign:"center",fontSize:"13px",
+                        fontWeight:isToday?"800":"400",color:isToday?"#1e3a8a":"#334155",minHeight:"36px",position:"relative"}}>
+                      {day}
+                      {at && <div style={{fontSize:"8px",lineHeight:1,color:"#5a7199",marginTop:"2px"}}>{at.status[0]}</div>}
+                      {tooltip && <div className="cal-tip">{tooltip}</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {/* ATTENDANCE: View personal attendance records */}
+          {page === "attendance" && (
+            <div>
+              {attSummary && (
+                <div className="card" style={{marginBottom:"20px"}}>
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"18px",paddingBottom:"12px",borderBottom:"2px solid #e8f0fb"}}>
+                    <h3 style={{margin:0,border:0,padding:0}}>📊 Attendance Summary</h3>
+                    <button onClick={downloadAttCSV} style={{padding:"7px 14px",background:"#2e7dd4",color:"#fff",border:"none",borderRadius:"7px",fontSize:"12px",fontWeight:"700",cursor:"pointer",fontFamily:"inherit"}}>
+                      📥 Export 
+                    </button>
+                  </div>
+                  <div style={{textAlign:"center",marginBottom:"20px"}}>
+                    <div style={{fontSize:"14px",color:"#5a7199",marginBottom:"4px"}}>Overall Attendance</div>
+                    <div className="att-pct-big" style={{color: pctColor(attSummary.attendance_pct)}}>{attSummary.attendance_pct}%</div>
+                    <div style={{fontSize:"12px",color:"#5a7199"}}>{attSummary.working_days} working days recorded</div>
+                    {attSummary.attendance_pct < 75 && attSummary.working_days > 0 && (
+                      <div style={{marginTop:"10px",background:"#fee2e2",color:"#991b1b",borderRadius:"8px",padding:"8px 16px",fontSize:"13px",fontWeight:"600",display:"inline-block"}}>
+                        ⚠️ Below 75% — attendance shortage!
+                      </div>
+                    )}
+                  </div>
+                  <div className="att-summary-row">
+                    {[
+                      ["✅","Present",attSummary.Present||0,"#16a34a","#dcfce7"],
+                      ["❌","Absent",attSummary.Absent||0,"#dc2626","#fee2e2"],
+                      ["⏰","Late",attSummary.Late||0,"#f59e0b","#fef3c7"],
+                      ["🎉","Holiday",attSummary.Holiday||0,"#7c3aed","#ede9fe"],
+                    ].map(([icon,lbl,num,col,bg]) => (
+                      <div className="att-mini-card" key={lbl} style={{background:bg,borderColor:col+"44"}}>
+                        <div style={{fontSize:"20px"}}>{icon}</div>
+                        <div className="amc-num" style={{color:col}}>{num}</div>
+                        <div className="amc-lbl">{lbl}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="card">
+                <h3>📅 Attendance History</h3>
+                {attData.length === 0
+                  ? <div className="empty">No attendance records yet. Your teacher marks attendance daily.</div>
+                  : <table>
+                      <thead><tr><th>Date</th><th>Status</th><th>Note</th></tr></thead>
+                      <tbody>
+                        {attData.map((a,i) => (
+                          <tr key={i}>
+                            <td>{fmtDate(a.date)}</td>
+                            <td>
+                              <span className="badge" style={{
+                                background: a.status==="Present"?"#dcfce7":a.status==="Absent"?"#fee2e2":a.status==="Late"?"#fef3c7":"#ede9fe",
+                                color: a.status==="Present"?"#166534":a.status==="Absent"?"#991b1b":a.status==="Late"?"#92400e":"#5b21b6"
+                              }}>{a.status}</span>
+                            </td>
+                            <td>{a.note || "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                }
+              </div>
+            </div>
+          )}
+          {/* EXPORT: Download leave history as CSV */}
+          {page === "export" && (
+            <div>
+              <div className="card" style={{marginBottom:"20px"}}>
+                <h3>📤 Export Leave Report</h3>
+                <p style={{color:"#5a7199",fontSize:"14px",marginBottom:"20px"}}>Download your complete leave history
+                </p>
+                {leaves.length === 0
+                  ? <div className="empty">No leave data to export yet.</div>
+                  : <>
+                      <table style={{marginBottom:"20px"}}>
+                        <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th>Remark</th></tr></thead>
+                        <tbody>
+                          {leaves.map(l => (
+                            <tr key={l.id}>
+                              <td>{l.leave_type}</td><td>{fmtDate(l.from_date)}</td><td>{fmtDate(l.to_date)}</td><td>{l.days}</td>
+                              <td><span className={"badge "+l.status.toLowerCase()}>{l.status}</span></td>
+                              <td>{l.remark || "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <button className="submit-btn" onClick={downloadCSV}>📥 Download</button>
+                    </>
+                }
+              </div>
+              <div className="card">
+                <h3>📅 Export Attendance Report</h3>
+                <p style={{color:"#5a7199",fontSize:"14px",marginBottom:"20px"}}>Download your personal attendance records </p>
+                {attData.length === 0
+                  ? <div className="empty">No attendance data to export yet.</div>
+                  : <>
+                      {attSummary && (
+                        <div style={{display:"flex",gap:"12px",marginBottom:"16px",flexWrap:"wrap"}}>
+                          {[
+                            ["Present",attSummary.Present||0,"#dcfce7","#166534"],
+                            ["Absent",attSummary.Absent||0,"#fee2e2","#991b1b"],
+                            ["Late",attSummary.Late||0,"#fef3c7","#92400e"],
+                            ["Attendance",attSummary.attendance_pct+"%",pctColor(attSummary.attendance_pct)+"22",pctColor(attSummary.attendance_pct)],
+                          ].map(([lbl,val,bg,col]) => (
+                            <div key={lbl} style={{background:bg,borderRadius:"8px",padding:"10px 18px",textAlign:"center"}}>
+                              <div style={{fontSize:"18px",fontWeight:"800",color:col}}>{val}</div>
+                              <div style={{fontSize:"11px",color:"#5a7199"}}>{lbl}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <button className="submit-btn" onClick={downloadAttCSV}>📥 Download Attendance</button>
+                    </>
+                }
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<Student />);
+</script>
+</body>
+</html>

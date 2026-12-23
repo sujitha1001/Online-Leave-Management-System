@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Register</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box; margin: 0; padding: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        background: #dbeafe;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        background: #fff;
+        border: 2px solid #1e3a8a;
+        border-radius: 12px;
+        padding: 40px 36px;
+        width: 100%;
+        max-width: 440px;
+        box-shadow: 0 4px 20px rgba(30, 58, 138, 0.15);
+      }
+      .brand {
+        text-align: center;
+        margin-bottom: 28px;
+      }
+      .brand h1 {
+        font-size: 24px;
+        color: #1e3a8a;
+        font-weight: 800;
+      }
+      .brand p {
+        font-size: 13px;
+        color: #64748b;
+        margin-top: 4px;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+      }
+      .fg {
+        flex: 1;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #1e3a8a;
+        margin-bottom: 5px;
+        margin-top: 14px;
+        text-transform: uppercase;
+      }
+      input,
+      select {
+        width: 100%;
+        padding: 11px 13px;
+        border: 1.5px solid #bfdbfe;
+        border-radius: 8px;
+        font-size: 14px;
+        outline: none;
+        background: #f0f9ff;
+        font-family: Arial;
+      }
+      input:focus,
+      select:focus {
+        border-color: #1e3a8a;
+      }
+      select option {
+        background: #fff;
+      }
+      .btn {
+        width: 100%;
+        margin-top: 22px;
+        padding: 12px;
+        background: #1e3a8a;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background: #1e40af;
+      }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .err {
+        color: #dc2626;
+        font-size: 13px;
+        margin-top: 10px;
+        text-align: center;
+      }
+      .ok {
+        color: #16a34a;
+        font-size: 13px;
+        margin-top: 10px;
+        text-align: center;
+      }
+      .divider {
+        height: 1px;
+        background: #bfdbfe;
+        margin: 20px 0;
+      }
+      .links {
+        text-align: center;
+        font-size: 13px;
+        color: #64748b;
+      }
+      .links a {
+        color: #1e3a8a;
+        font-weight: 700;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel">
+      const { useState } = React;
+      const API = "http://127.0.0.1:8000";
+      function Register() {
+        const [form, setForm] = useState({
+          id_number: "",
+          name: "",
+          email: "",
+          password: "",
+          role: "",
+          parent_email: "",
+        });
+        const [err, setErr] = useState("");
+        const [ok, setOk] = useState("");
+        const [loading, setLoading] = useState(false);
+        const set = (e) =>
+          setForm({ ...form, [e.target.name]: e.target.value });
+        async function submit(e) {
+          e.preventDefault();
+          setErr("");
+          setOk("");
+          if (form.password.length < 8) {
+            setErr("Password must be at least 8 characters.");
+            return;
+          }
+          setLoading(true);
+          try {
+            const res = await fetch(`${API}/register`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(form),
+            });
+            const r = await res.json();
+            if (r.error) {
+              setErr(r.error);
+            } else {
+              localStorage.setItem("id", r.id_number);
+              localStorage.setItem("name", r.name);
+              localStorage.setItem("role", r.role);
+              setOk("Registered! Redirecting...");
+              setTimeout(() => {
+                window.location.href =
+                  r.role === "Teacher" ? "/teacher" : "/student";
+              }, 1000);
+            }
+          } catch {
+            setErr("Server error.");
+          }
+          setLoading(false);
+        }
+        return (
+          <div className="card">
+            <div className="brand">
+              <h1>📋 Register</h1>
+              <p>Create your OLMS account</p>
+            </div>
+            <form onSubmit={submit}>
+              <div className="row">
+                <div className="fg">
+                  <label>ID Number</label>
+                  <input
+                    name="id_number"
+                    placeholder="e.g. S001"
+                    value={form.id_number}
+                    onChange={set}
+                    required
+                  />
+                </div>
+                <div className="fg">
+                  <label>Role</label>
+                  <select name="role" value={form.role} onChange={set} required>
+                    <option value="">Select</option>
+                    <option value="Student">🎓 Student</option>
+                    <option value="Teacher">👩‍🏫 Teacher</option>
+                  </select>
+                </div>
+              </div>
+              <label>Full Name</label>
+              <input
+                name="name"
+                placeholder="Enter full name"
+                value={form.name}
+                onChange={set}
+                required
+              />
+              <label>Email</label>
+              <input
+                name="email"
+                type="email"
+                placeholder="name@email.com"
+                value={form.email}
+                onChange={set}
+                required
+              />
+              <label>Password</label>
+              <input
+                name="password"
+                type="password"
+                placeholder="Min 8 characters"
+                value={form.password}
+                onChange={set}
+                required
+              />
+              {form.role === "Student" && (
+                <>
+                  <label>Parent Email (for emergency leave alerts)</label>
+                  <input
+                    name="parent_email"
+                    type="email"
+                    placeholder="parent@email.com"
+                    value={form.parent_email}
+                    onChange={set}
+                  />
+                </>
+              )}
+              {err && <p className="err">{err}</p>}
+              {ok && <p className="ok">{ok}</p>}
+              <button className="btn" type="submit" disabled={loading}>
+                {loading ? "Registering..." : "Create Account"}
+              </button>
+            </form>
+            <div className="divider" />
+            <div className="links">
+              <p>
+                Already have an account? <a href="/login">Login</a>
+              </p>
+            </div>
+          </div>
+        );
+      }
+      ReactDOM.createRoot(document.getElementById("root")).render(<Register />);
+    </script>
+  </body>
+</html>

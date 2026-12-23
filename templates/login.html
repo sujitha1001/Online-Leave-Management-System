@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        background: #dbeafe;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .card {
+        background: #fff;
+        border: 2px solid #1e3a8a;
+        border-radius: 12px;
+        padding: 44px 40px;
+        width: 100%;
+        max-width: 420px;
+        box-shadow: 0 4px 20px rgba(30, 58, 138, 0.15);
+      }
+      .brand {
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .brand h1 {
+        font-size: 26px;
+        color: #1e3a8a;
+        font-weight: 800;
+      }
+      .brand p {
+        font-size: 13px;
+        color: #64748b;
+        margin-top: 4px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #1e3a8a;
+        margin-bottom: 5px;
+        margin-top: 14px;
+        text-transform: uppercase;
+      }
+      input,
+      select {
+        width: 100%;
+        padding: 11px 13px;
+        border: 1.5px solid #bfdbfe;
+        border-radius: 8px;
+        font-size: 14px;
+        outline: none;
+        background: #f0f9ff;
+      }
+      input:focus,
+      select:focus {
+        border-color: #1e3a8a;
+      }
+      .btn {
+        width: 100%;
+        margin-top: 22px;
+        padding: 12px;
+        background: #1e3a8a;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background: #1e40af;
+      }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .err {
+        color: #dc2626;
+        font-size: 13px;
+        margin-top: 10px;
+        text-align: center;
+      }
+      .ok {
+        color: #16a34a;
+        font-size: 13px;
+        margin-top: 10px;
+        text-align: center;
+      }
+      .links {
+        text-align: center;
+        margin-top: 18px;
+        font-size: 13px;
+        color: #64748b;
+        line-height: 2.2;
+      }
+      .links a {
+        color: #1e3a8a;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .links a:hover {
+        text-decoration: underline;
+      }
+      .divider {
+        height: 1px;
+        background: #bfdbfe;
+        margin: 20px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel">
+      const { useState } = React;
+      const API = "http://127.0.0.1:8000";
+      function Login() {
+        const [id, setId] = useState("");
+        const [pw, setPw] = useState("");
+        const [err, setErr] = useState("");
+        const [loading, setLoading] = useState(false);
+        async function submit(e) {
+          e.preventDefault();
+          setErr("");
+          setLoading(true);
+          try {
+            const res = await fetch(`${API}/login`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id_number: id, password: pw }),
+            });
+            const r = await res.json();
+            if (r.error) {
+              setErr(r.error);
+            } else {
+              localStorage.setItem("id", r.id_number);
+              localStorage.setItem("name", r.name);
+              localStorage.setItem("role", r.role);
+              window.location.href =
+                r.role === "Teacher" ? "/teacher" : "/student";
+            }
+          } catch {
+            setErr("Server error. Run: python -m uvicorn main:app --reload");
+          }
+          setLoading(false);
+        }
+        return (
+          <div className="card">
+            <div className="brand">
+              <h1>📋 OLMS</h1>
+              <p>Online Leave Management System</p>
+            </div>
+            <form onSubmit={submit}>
+              <label>ID Number</label>
+              <input
+                placeholder="Enter ID Number"
+                value={id}
+                onChange={(e) => setId(e.target.value)}
+                required
+              />
+              <label>Password</label>
+              <input
+                type="password"
+                placeholder="Enter your password"
+                value={pw}
+                onChange={(e) => setPw(e.target.value)}
+                required
+              />
+              {err && <p className="err">{err}</p>}
+              <button className="btn" type="submit" disabled={loading}>
+                {loading ? "Signing in..." : "Login"}
+              </button>
+            </form>
+            <div className="divider" />
+            <div className="links">
+              <p>
+                No account? <a href="/register">Register</a>
+              </p>
+              <p>
+                Forgot password? <a href="/reset">Reset</a>
+              </p>
+            </div>
+          </div>
+        );
+      }
+      ReactDOM.createRoot(document.getElementById("root")).render(<Login />);
+    </script>
+  </body>
+</html>
